@@ -1,0 +1,1016 @@
+
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>데이터센터 관리자</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+
+<div class="admin-shell">
+
+    <!-- 상단 헤더 -->
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-icon">DC</span>
+            <div>
+                <h2>DATA CENTER</h2>
+                <span>MANAGEMENT SYSTEM</span>
+            </div>
+        </div>
+
+        <nav class="top-nav">
+            <a href="/admin" class="active">관리자 페이지</a>
+            <a href="/engineer">수리기사 작업페이지</a>
+        </nav>
+
+        <button class="btn btn-outline" onclick="refreshDashboard()">
+            새로고침
+        </button>
+    </header>
+
+
+    <main class="dashboard">
+
+        <!-- 페이지 제목 -->
+        <section class="page-heading">
+            <div>
+                <span class="eyebrow">ADMIN DASHBOARD</span>
+                <h1>데이터센터 통합 관제</h1>
+                <p>서버 및 랙 상태와 장애 현황을 관리합니다.</p>
+            </div>
+
+            <button class="btn btn-primary" onclick="triggerRandomIncident()">
+                + 랜덤 장애 발생
+            </button>
+        </section>
+
+        <div id="notice" class="notice" aria-live="polite"></div>
+
+
+        <!-- 요약 카드 -->
+        <section class="summary-grid">
+
+            <article class="summary-card">
+                <span>전체 서버</span>
+                <strong id="totalServers">0</strong>
+                <small>등록된 서버</small>
+            </article>
+
+            <article class="summary-card normal-card">
+                <span>정상 서버</span>
+                <strong id="normalServers">0</strong>
+                <small>정상 작동 중</small>
+            </article>
+
+            <article class="summary-card error-card">
+                <span>장애 서버</span>
+                <strong id="errorServers">0</strong>
+                <small>점검 및 수리 필요</small>
+            </article>
+
+            <article class="summary-card">
+                <span>전체 랙</span>
+                <strong id="totalRacks">0</strong>
+                <small>등록된 랙</small>
+            </article>
+
+        </section>
+
+
+        <!-- 서버 및 랙 관리 -->
+        <section class="panel">
+
+            <div class="panel-heading">
+                <div>
+                    <h2>서버실 랙 배치도</h2>
+                    <p>랙별 서버 배치와 사용 현황을 확인합니다.</p>
+                </div>
+            </div>
+
+            <!-- 서버 등록 -->
+            <div class="management-box">
+
+                <h3>신규 서버 등록</h3>
+
+                <form id="serverForm" class="management-form">
+
+                    <input
+                            type="text"
+                            id="serverName"
+                            placeholder="서버 이름"
+                            required
+                    >
+
+                    <input
+                            type="text"
+                            id="serverIp"
+                            placeholder="IP 주소"
+                            required
+                    >
+
+                    <select id="serverRackId" required>
+                        <option value="">랙 선택</option>
+                    </select>
+
+                    <button type="submit" class="btn btn-primary">
+                        서버 등록
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <!-- 랙 추가 -->
+            <div class="management-box">
+
+                <h3>신규 랙 추가</h3>
+
+                <form id="rackForm" class="management-form">
+
+                    <select id="rackRoomId" required>
+                        <option value="">서버실 선택</option>
+                    </select>
+
+                    <input
+                            type="number"
+                            id="rackCapacity"
+                            min="1"
+                            max="100"
+                            placeholder="최대 수용 서버 수"
+                            required
+                    >
+
+                    <button type="submit" class="btn btn-primary">
+                        랙 추가
+                    </button>
+
+                </form>
+
+                <small class="form-guide">
+                    랙 이름은 서버실 번호에 따라 자동 지정됩니다.
+                    예: 301-A, 301-B, 301-C
+                </small>
+
+            </div>
+
+
+            <!-- 랙 배치도 -->
+            <div id="rackContainer" class="rack-container">
+
+                <div class="loading">
+                    랙 정보를 불러오는 중입니다.
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- 장애 현황 -->
+        <section class="panel">
+
+            <div class="panel-heading">
+                <div>
+                    <h2>실시간 장애 현황</h2>
+                    <p>현재 발생한 장애와 담당자 배정 상태입니다.</p>
+                </div>
+
+                <span class="status-label error-label">
+                    ACTIVE INCIDENTS
+                </span>
+            </div>
+
+            <div class="table-wrap">
+
+                <table class="data-table">
+
+                    <thead>
+                    <tr>
+                        <th>장애번호</th>
+                        <th>서버실</th>
+                        <th>랙</th>
+                        <th>장비명</th>
+                        <th>장애유형</th>
+                        <th>처리상태</th>
+                        <th>담당기사</th>
+                        <th>경과시간</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="incidentTable">
+
+                    <tr>
+                        <td colspan="8">장애 정보를 불러오는 중입니다.</td>
+                    </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- 수리 완료 이력 -->
+        <section class="panel">
+
+            <div class="panel-heading">
+                <div>
+                    <h2>수리 완료 이력</h2>
+                    <p>완료된 장애의 수리 내역과 처리 시간을 확인합니다.</p>
+                </div>
+
+                <span class="status-label normal-label">
+                    REPAIR HISTORY
+                </span>
+            </div>
+
+
+            <div class="table-wrap">
+
+                <table class="data-table">
+
+                    <thead>
+                    <tr>
+                        <th>장애번호</th>
+                        <th>장비명</th>
+                        <th>장애유형</th>
+                        <th>담당기사</th>
+                        <th>수리내용</th>
+                        <th>완료일시</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="historyTable">
+
+                    <tr>
+                        <td colspan="6">수리 완료 이력을 불러오는 중입니다.</td>
+                    </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+            <!-- 페이지네이션 -->
+            <div class="pagination">
+
+                <button
+                        type="button"
+                        id="prevPage"
+                        class="btn btn-outline"
+                        onclick="changeHistoryPage(-1)"
+                >
+                    이전
+                </button>
+
+                <span id="pageInfo">1 / 1</span>
+
+                <button
+                        type="button"
+                        id="nextPage"
+                        class="btn btn-outline"
+                        onclick="changeHistoryPage(1)"
+                >
+                    다음
+                </button>
+
+            </div>
+
+        </section>
+
+        <footer class="dashboard-footer">
+            DATA CENTER MANAGEMENT SYSTEM
+        </footer>
+
+    </main>
+
+</div>
+
+
+<script>
+
+    // ==========================================
+    // 기본 변수
+    // ==========================================
+
+    let dashboardData = {};
+    let historyList = [];
+    let currentHistoryPage = 1;
+
+    const HISTORY_PAGE_SIZE = 7;
+
+
+    // ==========================================
+    // HTML 특수문자 처리
+    // ==========================================
+
+    function escapeHtml(value) {
+
+        return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#039;");
+    }
+
+
+    // ==========================================
+    // 알림 메시지
+    // ==========================================
+
+    function showNotice(message, success = true) {
+
+        const notice = document.getElementById("notice");
+
+        notice.textContent = message;
+        notice.className = success
+            ? "notice notice-success"
+            : "notice notice-error";
+
+    }
+
+
+    // ==========================================
+    // 서버 API 요청
+    // ==========================================
+
+    async function postData(url, body) {
+
+        const response = await fetch(url, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify(body)
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success === false) {
+
+            throw new Error(result.message || "요청 처리에 실패했습니다.");
+
+        }
+
+        return result;
+
+    }
+
+
+    // ==========================================
+    // 전체 대시보드 조회
+    // ==========================================
+
+    async function refreshDashboard() {
+
+        try {
+
+            const response = await fetch(
+                "/api/admin/dashboard",
+                { cache: "no-store" }
+            );
+
+            if (!response.ok) {
+                throw new Error("관리자 데이터를 불러오지 못했습니다.");
+            }
+
+            dashboardData = await response.json();
+
+            updateSummary();
+            renderRoomOptions();
+            renderRackOptions();
+            renderRacks();
+            renderIncidents();
+
+            historyList = dashboardData.resolvedHistory || [];
+
+            renderHistory();
+
+        } catch (error) {
+
+            showNotice(error.message, false);
+
+            console.error(error);
+
+        }
+
+    }
+
+
+    // ==========================================
+    // 요약 카드
+    // ==========================================
+
+    function updateSummary() {
+
+        const summary = dashboardData.summary || {};
+
+        document.getElementById("totalServers").textContent =
+            summary.totalServers ?? 0;
+
+        document.getElementById("normalServers").textContent =
+            summary.normalServers ?? 0;
+
+        document.getElementById("errorServers").textContent =
+            summary.errorServers ?? 0;
+
+        document.getElementById("totalRacks").textContent =
+            summary.totalRacks ?? 0;
+
+    }
+
+
+    // ==========================================
+    // 서버실 선택 목록
+    // ==========================================
+
+    function renderRoomOptions() {
+
+        const select = document.getElementById("rackRoomId");
+
+        const previousValue = select.value;
+
+        const rooms = dashboardData.rooms || [];
+
+        select.innerHTML =
+            '<option value="">서버실 선택</option>';
+
+        rooms.forEach(room => {
+
+            select.innerHTML += `
+                <option value="${escapeHtml(room.ROOM_ID)}">
+                    ${escapeHtml(room.ROOM_NAME)}
+                </option>
+            `;
+
+        });
+
+        if (previousValue) {
+            select.value = previousValue;
+        }
+
+    }
+
+
+    // ==========================================
+    // 서버 등록용 랙 선택 목록
+    // ==========================================
+
+    function renderRackOptions() {
+
+        const select = document.getElementById("serverRackId");
+
+        const previousValue = select.value;
+
+        const racks = dashboardData.racks || [];
+
+        select.innerHTML =
+            '<option value="">랙 선택</option>';
+
+        racks.forEach(rack => {
+
+            const free = Number(rack.FREE_COUNT || 0);
+            const full = free <= 0;
+
+            select.innerHTML += `
+                <option
+                    value="${escapeHtml(rack.RACK_ID)}"
+                    ${full ? "disabled" : ""}
+                >
+                    ${escapeHtml(rack.RACK_ID)}
+                    (${rack.USED_COUNT}/${rack.CAPACITY})
+                    ${full ? "- 만석" : ""}
+                </option>
+            `;
+
+        });
+
+        if (previousValue) {
+            select.value = previousValue;
+        }
+
+    }
+
+
+    // ==========================================
+    // 랙 배치도
+    // ==========================================
+
+    function renderRacks() {
+
+        const container = document.getElementById("rackContainer");
+
+        const racks = dashboardData.racks || [];
+        const servers = dashboardData.servers || [];
+
+        if (racks.length === 0) {
+
+            container.innerHTML =
+                '<p class="empty-message">등록된 랙이 없습니다.</p>';
+
+            return;
+        }
+
+        container.innerHTML = racks.map(rack => {
+
+            const rackServers = servers.filter(server =>
+                server.RACK_ID === rack.RACK_ID
+            );
+
+            const used = Number(rack.USED_COUNT || 0);
+            const capacity = Number(rack.CAPACITY || 0);
+            const free = Number(rack.FREE_COUNT || 0);
+
+            const rate = Number(rack.USAGE_RATE || 0);
+
+            const full = free <= 0;
+
+            const serverHtml = rackServers.map(server => {
+
+                const isError = server.STATUS === "ERROR";
+
+                const targets = racks.filter(target =>
+                    target.RACK_ID !== server.RACK_ID &&
+                    Number(target.FREE_COUNT) > 0
+                );
+
+                let moveHtml = "";
+
+                if (targets.length > 0) {
+
+                    moveHtml = `
+                        <div class="move-controls">
+
+                            <select id="move-${server.SERVER_ID}">
+                                <option value="">이동할 랙</option>
+
+                                ${targets.map(target => `
+                                    <option value="${escapeHtml(target.RACK_ID)}">
+                                        ${escapeHtml(target.RACK_ID)}
+                                        (잔여 ${target.FREE_COUNT})
+                                    </option>
+                                `).join("")}
+
+                            </select>
+
+                            <button
+                                class="btn btn-small btn-outline"
+                                onclick="moveServer(${server.SERVER_ID})"
+                            >
+                                이동
+                            </button>
+
+                        </div>
+                    `;
+
+                } else {
+
+                    moveHtml = `
+                        <span class="no-target">
+                            이동 가능한 랙 없음
+                        </span>
+                    `;
+
+                }
+
+                return `
+
+                    <div class="server-item ${isError ? "server-error" : "server-normal"}">
+
+                        <div class="server-info">
+
+                            <strong>
+                                ${escapeHtml(server.NAME)}
+                            </strong>
+
+                            <span>
+                                ${escapeHtml(server.IP_ADDRESS)}
+                            </span>
+
+                        </div>
+
+                        <span class="server-status ${isError ? "status-error" : "status-normal"}">
+                            ${isError ? "장애 발생" : "정상"}
+                        </span>
+
+                        ${moveHtml}
+
+                    </div>
+
+                `;
+
+            }).join("");
+
+
+            return `
+
+                <article class="rack-card ${full ? "rack-full" : ""}">
+
+                    <div class="rack-card-heading">
+
+                        <div>
+                            <span class="rack-room">
+                                ${escapeHtml(rack.ROOM_NAME)}
+                            </span>
+
+                            <h3>${escapeHtml(rack.RACK_ID)}</h3>
+
+                            <span class="rack-name">
+                                ${escapeHtml(rack.RACK_NAME)}
+                            </span>
+                        </div>
+
+                        <span class="rack-status ${full ? "status-error" : "status-normal"}">
+                            ${full ? "만석" : "사용 가능"}
+                        </span>
+
+                    </div>
+
+
+                    <div class="rack-capacity">
+
+                        <div class="capacity-text">
+                            <span>서버 사용량</span>
+
+                            <strong>
+                                ${used} / ${capacity}
+                            </strong>
+                        </div>
+
+                        <div class="capacity-bar">
+                            <div
+                                class="capacity-progress"
+                                style="width: ${Math.min(rate, 100)}%"
+                            ></div>
+                        </div>
+
+                        <small>
+                            잔여 공간 ${free}대
+                        </small>
+
+                    </div>
+
+
+                    <div class="server-list">
+
+                        ${rackServers.length > 0
+                            ? serverHtml
+                            : '<p class="empty-message">배치된 서버가 없습니다.</p>'
+                        }
+
+                    </div>
+
+                </article>
+
+            `;
+
+        }).join("");
+
+    }
+
+
+    // ==========================================
+    // 장애 현황
+    // ==========================================
+
+    function renderIncidents() {
+
+        const tbody = document.getElementById("incidentTable");
+
+        const incidents = dashboardData.incidents || [];
+
+        if (incidents.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="empty-message">
+                        현재 발생한 장애가 없습니다.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        tbody.innerHTML = incidents.map(item => {
+
+            const statusClass =
+                item.STATUS === "수리진행중"
+                    ? "status-progress"
+                    : "status-error";
+
+            return `
+
+                <tr>
+
+                    <td>#${escapeHtml(item.INCIDENT_ID)}</td>
+
+                    <td>${escapeHtml(item.ROOM_NAME)}</td>
+
+                    <td>${escapeHtml(item.RACK_ID)}</td>
+
+                    <td>${escapeHtml(item.SERVER_NAME)}</td>
+
+                    <td>${escapeHtml(item.TYPE)}</td>
+
+                    <td>
+                        <span class="server-status ${statusClass}">
+                            ${escapeHtml(item.STATUS)}
+                        </span>
+                    </td>
+
+                    <td>${escapeHtml(item.ASSIGNEE_NAME)}</td>
+
+                    <td>${escapeHtml(item.ELAPSED_MIN)}분</td>
+
+                </tr>
+
+            `;
+
+        }).join("");
+
+    }
+
+
+    // ==========================================
+    // 수리 완료 이력
+    // ==========================================
+
+    function renderHistory() {
+
+        const tbody = document.getElementById("historyTable");
+
+        const total = historyList.length;
+
+        const totalPages = Math.max(
+            1,
+            Math.ceil(total / HISTORY_PAGE_SIZE)
+        );
+
+        if (currentHistoryPage > totalPages) {
+            currentHistoryPage = totalPages;
+        }
+
+        if (currentHistoryPage < 1) {
+            currentHistoryPage = 1;
+        }
+
+        if (total === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="empty-message">
+                        아직 수리 완료된 장애가 없습니다.
+                    </td>
+                </tr>
+            `;
+
+        } else {
+
+            const start =
+                (currentHistoryPage - 1) * HISTORY_PAGE_SIZE;
+
+            const pageItems = historyList.slice(
+                start,
+                start + HISTORY_PAGE_SIZE
+            );
+
+            tbody.innerHTML = pageItems.map(item => {
+
+                return `
+
+                    <tr>
+
+                        <td>#${escapeHtml(item.INCIDENT_ID)}</td>
+
+                        <td>${escapeHtml(item.SERVER_NAME)}</td>
+
+                        <td>${escapeHtml(item.TYPE)}</td>
+
+                        <td>${escapeHtml(item.ASSIGNEE_NAME)}</td>
+
+                        <td>${escapeHtml(item.ACTION_NOTE)}</td>
+
+                        <td>${escapeHtml(item.RESOLVED_AT)}</td>
+
+                    </tr>
+
+                `;
+
+            }).join("");
+
+        }
+
+        document.getElementById("pageInfo").textContent =
+            `${currentHistoryPage} / ${totalPages}`;
+
+        document.getElementById("prevPage").disabled =
+            currentHistoryPage <= 1;
+
+        document.getElementById("nextPage").disabled =
+            currentHistoryPage >= totalPages;
+
+    }
+
+
+    // ==========================================
+    // 수리 완료 이력 페이지 이동
+    // ==========================================
+
+    function changeHistoryPage(direction) {
+
+        currentHistoryPage += direction;
+
+        renderHistory();
+
+    }
+
+
+    // ==========================================
+    // 서버 등록
+    // ==========================================
+
+    document.getElementById("serverForm").addEventListener(
+        "submit",
+        async function(event) {
+
+            event.preventDefault();
+
+            const name =
+                document.getElementById("serverName").value.trim();
+
+            const ipAddress =
+                document.getElementById("serverIp").value.trim();
+
+            const rackId =
+                document.getElementById("serverRackId").value;
+
+            try {
+
+                const result = await postData(
+                    "/api/admin/servers",
+                    {
+                        name: name,
+                        ipAddress: ipAddress,
+                        rackId: rackId
+                    }
+                );
+
+                showNotice(result.message, true);
+
+                this.reset();
+
+                await refreshDashboard();
+
+            } catch (error) {
+
+                showNotice(error.message, false);
+
+            }
+
+        }
+    );
+
+
+    // ==========================================
+    // 랙 추가
+    // ==========================================
+
+    document.getElementById("rackForm").addEventListener(
+        "submit",
+        async function(event) {
+
+            event.preventDefault();
+
+            const roomId =
+                document.getElementById("rackRoomId").value;
+
+            const capacity =
+                document.getElementById("rackCapacity").value;
+
+            try {
+
+                const result = await postData(
+                    "/api/admin/racks",
+                    {
+                        roomId: roomId,
+                        capacity: capacity
+                    }
+                );
+
+                showNotice(result.message, true);
+
+                this.reset();
+
+                await refreshDashboard();
+
+            } catch (error) {
+
+                showNotice(error.message, false);
+
+            }
+
+        }
+    );
+
+
+    // ==========================================
+    // 서버 랙 이동
+    // ==========================================
+
+    async function moveServer(serverId) {
+
+        const select = document.getElementById(
+            `move-${serverId}`
+        );
+
+        const targetRackId = select.value;
+
+        if (!targetRackId) {
+
+            showNotice("이동할 랙을 선택해주세요.", false);
+
+            return;
+        }
+
+        try {
+
+            const result = await postData(
+                "/api/admin/servers/move",
+                {
+                    serverId: serverId,
+                    targetRackId: targetRackId
+                }
+            );
+
+            showNotice(result.message, true);
+
+            await refreshDashboard();
+
+        } catch (error) {
+
+            showNotice(error.message, false);
+
+        }
+
+    }
+
+
+    // ==========================================
+    // 랜덤 장애 발생
+    // ==========================================
+
+    async function triggerRandomIncident() {
+
+        if (!confirm("정상 서버 중 하나에 랜덤 장애를 발생시키겠습니까?")) {
+            return;
+        }
+
+        try {
+
+            const result = await postData(
+                "/api/admin/incidents/random",
+                {
+                    type: "랜덤 선택"
+                }
+            );
+
+            showNotice(result.message, true);
+
+            await refreshDashboard();
+
+        } catch (error) {
+
+            showNotice(error.message, false);
+
+        }
+
+    }
+
+
+    // ==========================================
+    // 최초 실행 및 자동 새로고침
+    // ==========================================
+
+    refreshDashboard();
+
+    setInterval(refreshDashboard, 10000);
+
+</script>
+
+</body>
+</html>

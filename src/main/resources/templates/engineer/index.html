@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>데이터센터 수리기사</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <style>
+        .engineer-dashboard {
+            max-width: 1300px;
+        }
+
+        /* 작업자 및 장애 선택 영역 */
+        .assignment-panel {
+            border: 2px solid #bfdbfe;
+        }
+
+        .assignment-controls {
+            display: flex;
+            align-items: flex-end;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .assignment-field {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        .assignment-field label {
+            display: block;
+            margin-bottom: 9px;
+            font-weight: bold;
+            color: #334155;
+        }
+
+        .assignment-field select {
+            width: 100%;
+            height: 48px;
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        .assignment-button {
+            height: 48px;
+            padding: 0 25px;
+            border: none;
+            border-radius: 8px;
+            background: #2563eb;
+            color: white;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .assignment-button:hover:not(:disabled) {
+            background: #1d4ed8;
+        }
+
+        .assignment-button:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .selected-worker {
+            margin-top: 18px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #eff6ff;
+            color: #1e40af;
+            font-weight: bold;
+        }
+
+        /* 기사 추가 */
+        .worker-add {
+            margin-top: 20px;
+            padding-top: 18px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .worker-add summary {
+            cursor: pointer;
+            font-weight: bold;
+            color: #475569;
+        }
+
+        .worker-add-form {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            max-width: 520px;
+        }
+
+        .worker-add-form input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* 장애 목록 */
+        .engineer-table th,
+        .engineer-table td {
+            text-align: center;
+            padding: 16px;
+        }
+
+        /* 내 수리 작업 */
+        .work-list {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+            gap: 18px;
+        }
+
+        .engineer-repair-card {
+            max-width: none;
+            border-left: 5px solid #2563eb;
+        }
+
+        .engineer-repair-card textarea {
+            width: 100%;
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .engineer-repair-card label {
+            display: block;
+            margin: 18px 0 8px;
+            font-weight: bold;
+        }
+
+        .repair-complete-button {
+            width: 100%;
+            margin-top: 15px;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            background: #059669;
+            color: white;
+            font-weight: bold;
+        }
+
+        .repair-complete-button:hover {
+            background: #047857;
+        }
+
+        .empty-work {
+            padding: 30px;
+            text-align: center;
+            color: #64748b;
+            background: #f8fafc;
+            border-radius: 10px;
+        }
+
+        @media (max-width: 650px) {
+            .assignment-controls,
+            .worker-add-form {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .assignment-field,
+            .assignment-button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="admin-shell">
+
+    <!-- 상단 헤더 -->
+    <header class="topbar">
+
+        <div class="brand">
+            <span class="brand-icon">DC</span>
+
+            <div>
+                <h2>DATA CENTER</h2>
+                <span>MANAGEMENT SYSTEM</span>
+            </div>
+        </div>
+
+        <nav class="top-nav">
+            <a href="/admin">관리자 페이지</a>
+            <a href="/engineer" class="active">수리기사 작업페이지</a>
+        </nav>
+
+    </header>
+
+
+    <main class="dashboard engineer-dashboard">
+
+        <!-- 페이지 제목 -->
+        <section class="page-heading">
+
+            <div>
+                <span class="eyebrow">ENGINEER WORKSPACE</span>
+
+                <h1 id="engineerTitle">
+                    수리기사 작업 페이지
+                </h1>
+
+                <p>장애 배정 및 수리 완료 관리</p>
+            </div>
+
+            <span class="demo-badge">
+                LIVE DB CONNECTED
+            </span>
+
+        </section>
+
+
+        <!-- 알림 -->
+        <div id="engineerNotice"
+             class="notice"
+             aria-live="polite"></div>
+
+
+        <!-- 작업자 및 장애 선택 -->
+        <section class="panel assignment-panel">
+
+            <div class="panel-heading">
+                <div>
+                    <h2>작업자 및 장애 배정</h2>
+                    <p>
+                        수리기사와 배정할 장애를 선택한 뒤
+                        배정하기 버튼을 누르세요.
+                    </p>
+                </div>
+            </div>
+
+
+            <div class="assignment-controls">
+
+                <!-- 기사 선택 -->
+                <div class="assignment-field">
+
+                    <label for="workerSelect">
+                        수리기사 선택
+                    </label>
+
+                    <select id="workerSelect"
+                            onchange="selectEmployee(this.value)">
+
+                        <option value="">
+                            수리기사 불러오는 중...
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- 장애 선택 -->
+                <div class="assignment-field">
+
+                    <label for="incidentSelect">
+                        배정할 장애 선택
+                    </label>
+
+                    <select id="incidentSelect"
+                            onchange="selectIncident(this.value)">
+
+                        <option value="">
+                            장애 불러오는 중...
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- 배정 버튼 -->
+                <button id="assignButton"
+                        type="button"
+                        class="assignment-button"
+                        onclick="assignSelectedIncident()"
+                        disabled>
+
+                    담당 배정하기
+
+                </button>
+
+            </div>
+
+
+            <!-- 현재 작업자 -->
+            <div id="selectedWorker"
+                 class="selected-worker">
+
+                현재 작업자: 선택되지 않음
+
+            </div>
+
+
+            <!-- 신규 수리기사 -->
+            <details class="worker-add">
+
+                <summary>+ 신규 수리기사 등록</summary>
+
+                <form id="addEmployeeForm"
+                      class="worker-add-form">
+
+                    <input id="newEmployeeName"
+                           type="text"
+                           maxlength="50"
+                           placeholder="새 수리기사 이름"
+                           required>
+
+                    <button type="submit"
+                            class="btn btn-primary">
+
+                        기사 추가
+
+                    </button>
+
+                </form>
+
+            </details>
+
+        </section>
+
+
+        <!-- 작업 현황 -->
+        <section class="summary-grid">
+
+            <div class="summary-card">
+                <p>미배정 장애</p>
+                <h2 id="openCount" class="red-text">0</h2>
+                <span>담당자 배정 필요</span>
+            </div>
+
+            <div class="summary-card">
+                <p>수리 진행 중</p>
+                <h2 id="progressCount" class="blue-text">0</h2>
+                <span>전체 진행 중인 장애</span>
+            </div>
+
+            <div class="summary-card">
+                <p>내 담당 장애</p>
+                <h2 id="myCount">0</h2>
+                <span>선택한 기사 기준</span>
+            </div>
+
+        </section>
+
+
+        <!-- 대기 중인 장애 -->
+        <section class="panel">
+
+            <div class="panel-heading">
+
+                <div>
+                    <h2>대기 중인 장애</h2>
+                    <p>담당자가 배정되지 않은 장애 목록입니다.</p>
+                </div>
+
+                <span class="status-label error-label">
+                    OPEN
+                </span>
+
+            </div>
+
+
+            <div class="table-wrap">
+
+                <table class="engineer-table">
+
+                    <thead>
+                    <tr>
+                        <th>장애 번호</th>
+                        <th>서버</th>
+                        <th>랙</th>
+                        <th>장애 유형</th>
+                        <th>상태</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="openIncidentsTable">
+
+                    <tr>
+                        <td colspan="5">
+                            데이터를 불러오는 중입니다.
+                        </td>
+                    </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- 내 수리 작업 -->
+        <section class="panel">
+
+            <div class="panel-heading">
+
+                <div>
+                    <h2>내 수리 작업</h2>
+
+                    <p>
+                        선택한 기사에게 배정된 장애를
+                        처리합니다.
+                    </p>
+                </div>
+
+                <span class="status-label normal-label">
+                    MY TASKS
+                </span>
+
+            </div>
+
+            <div id="myRepairList" class="work-list">
+                <div class="empty-work">
+                    수리기사를 선택해 주세요.
+                </div>
+            </div>
+
+        </section>
+
+
+        <footer class="dashboard-footer">
+            DATA CENTER ENGINEER WORKSPACE
+        </footer>
+
+    </main>
+
+</div>
+
+
+<script>
+
+    // =========================================
+    // 기본 변수
+    // =========================================
+
+    let selectedEmployeeId =
+        sessionStorage.getItem("selectedEngineerId") || "";
+
+    let selectedIncidentId = "";
+
+    let employees = [];
+    let openIncidents = [];
+    let progressIncidents = [];
+
+    let drafts = {};
+
+
+    // =========================================
+    // HTML 안전 처리
+    // =========================================
+
+    function escapeHtml(value) {
+
+        return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+    }
+
+
+    // =========================================
+    // 안내 메시지
+    // =========================================
+
+    function showNotice(message, success = true) {
+
+        const notice =
+            document.getElementById("engineerNotice");
+
+        notice.textContent = message;
+
+        notice.className = success
+            ? "notice notice-success"
+            : "notice notice-error";
+    }
+
+
+    // =========================================
+    // POST 요청
+    // =========================================
+
+    async function postData(url, body) {
+
+        const response = await fetch(url, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify(body)
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success === false) {
+            throw new Error(
+                result.message || "요청에 실패했습니다."
+            );
+        }
+
+        return result;
+    }
+
+
+    // =========================================
+    // 수리기사 선택
+    // =========================================
+
+    function selectEmployee(employeeId) {
+
+        selectedEmployeeId = employeeId;
+
+        sessionStorage.setItem(
+            "selectedEngineerId",
+            selectedEmployeeId
+        );
+
+        drafts = {};
+
+        renderEmployeeSelect();
+        renderSummary();
+        renderMyRepairs();
+        updateAssignButton();
+    }
+
+
+    // =========================================
+    // 배정할 장애 선택
+    // =========================================
+
+    function selectIncident(incidentId) {
+
+        selectedIncidentId = incidentId;
+
+        updateAssignButton();
+    }
+
+
+    // =========================================
+    // 배정 버튼 활성화
+    // =========================================
+
+    function updateAssignButton() {
+
+        document.getElementById("assignButton").disabled =
+            !selectedEmployeeId || !selectedIncidentId;
+    }
+
+
+    // =========================================
+    // 기사 드롭다운 표시
+    // =========================================
+
+    function renderEmployeeSelect() {
+
+        const select =
+            document.getElementById("workerSelect");
+
+        select.innerHTML = `
+            <option value="">수리기사를 선택하세요</option>
+        ` + employees.map(employee => `
+            <option value="${Number(employee.EMPLOYEE_ID)}">
+                ${escapeHtml(employee.NAME)}
+            </option>
+        `).join("");
+
+        select.value = selectedEmployeeId;
+
+
+        const employee = employees.find(item =>
+            String(item.EMPLOYEE_ID) ===
+            selectedEmployeeId
+        );
+
+        const name = employee ? employee.NAME : null;
+
+        document.getElementById("selectedWorker").textContent =
+            name
+                ? "현재 작업자: " + name
+                : "현재 작업자: 선택되지 않음";
+
+        document.getElementById("engineerTitle").textContent =
+            name
+                ? name + " 작업 페이지"
+                : "수리기사 작업 페이지";
+    }
+
+
+    // =========================================
+    // 장애 드롭다운 표시
+    // =========================================
+
+    function renderIncidentSelect() {
+
+        const select =
+            document.getElementById("incidentSelect");
+
+        // 이미 배정된 장애는 선택 해제
+        if (
+            selectedIncidentId &&
+            !openIncidents.some(item =>
+                String(item.INCIDENT_ID) ===
+                selectedIncidentId
+            )
+        ) {
+            selectedIncidentId = "";
+        }
+
+        select.innerHTML = `
+            <option value="">장애를 선택하세요</option>
+        ` + openIncidents.map(item => `
+            <option value="${Number(item.INCIDENT_ID)}">
+                #${Number(item.INCIDENT_ID)}
+                - ${escapeHtml(item.SERVER_NAME)}
+                (${escapeHtml(item.TYPE)})
+            </option>
+        `).join("");
+
+        select.value = selectedIncidentId;
+
+        updateAssignButton();
+    }
+
+
+    // =========================================
+    // 작업 현황
+    // =========================================
+
+    function renderSummary() {
+
+        const myTasks = progressIncidents.filter(item =>
+            selectedEmployeeId &&
+            String(item.ASSIGNEE_ID) === selectedEmployeeId
+        );
+
+        document.getElementById("openCount").textContent =
+            openIncidents.length;
+
+        document.getElementById("progressCount").textContent =
+            progressIncidents.length;
+
+        document.getElementById("myCount").textContent =
+            myTasks.length;
+    }
+
+
+    // =========================================
+    // 대기 장애 표
+    // 작업 버튼 제거
+    // =========================================
+
+    function renderOpenIncidents() {
+
+        const tbody =
+            document.getElementById("openIncidentsTable");
+
+        if (openIncidents.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5">
+                        대기 중인 장애가 없습니다.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        tbody.innerHTML = openIncidents.map(item => `
+            <tr>
+
+                <td>
+                    #${Number(item.INCIDENT_ID)}
+                </td>
+
+                <td>
+                    ${escapeHtml(item.SERVER_NAME)}
+                </td>
+
+                <td>
+                    ${escapeHtml(item.RACK_ID)}
+                </td>
+
+                <td>
+                    ${escapeHtml(item.TYPE)}
+                </td>
+
+                <td>
+                    <span class="status open">
+                        OPEN
+                    </span>
+                </td>
+
+            </tr>
+        `).join("");
+    }
+
+
+    // =========================================
+    // 내 수리 작업
+    // =========================================
+
+    function renderMyRepairs() {
+
+        const container =
+            document.getElementById("myRepairList");
+
+        if (!selectedEmployeeId) {
+
+            container.innerHTML = `
+                <div class="empty-work">
+                    먼저 수리기사를 선택해 주세요.
+                </div>
+            `;
+
+            return;
+        }
+
+        const myTasks = progressIncidents.filter(item =>
+            String(item.ASSIGNEE_ID) ===
+            selectedEmployeeId
+        );
+
+        if (myTasks.length === 0) {
+
+            container.innerHTML = `
+                <div class="empty-work">
+                    현재 배정된 수리 작업이 없습니다.
+                </div>
+            `;
+
+            return;
+        }
+
+        container.innerHTML = myTasks.map(task => {
+
+            const id = Number(task.INCIDENT_ID);
+
+            return `
+                <div class="repair-card engineer-repair-card">
+
+                    <div class="repair-header">
+
+                        <h3>장애 #${id}</h3>
+
+                        <span class="status progress">
+                            IN_PROGRESS
+                        </span>
+
+                    </div>
+
+
+                    <div class="repair-info">
+
+                        <p>
+                            <strong>서버:</strong>
+                            ${escapeHtml(task.SERVER_NAME)}
+                        </p>
+
+                        <p>
+                            <strong>랙:</strong>
+                            ${escapeHtml(task.RACK_ID)}
+                        </p>
+
+                        <p>
+                            <strong>장애 유형:</strong>
+                            ${escapeHtml(task.TYPE)}
+                        </p>
+
+                        <p>
+                            <strong>담당자:</strong>
+                            ${escapeHtml(task.ASSIGNEE_NAME)}
+                        </p>
+
+                    </div>
+
+
+                    <label for="repairNote-${id}">
+                        수리 조치 내용
+                    </label>
+
+                    <textarea
+                        id="repairNote-${id}"
+                        placeholder="예: 장비 점검 및 부품 교체 완료"
+                        oninput="saveDraft(${id}, this.value)"
+                    >${escapeHtml(drafts[id] || "")}</textarea>
+
+
+                    <button
+                        type="button"
+                        class="repair-complete-button"
+                        onclick="completeRepair(${id})"
+                    >
+                        수리 완료 보고
+                    </button>
+
+                </div>
+            `;
+
+        }).join("");
+    }
+
+
+    // =========================================
+    // 작성 중인 수리 내용 보관
+    // =========================================
+
+    function saveDraft(incidentId, text) {
+
+        drafts[incidentId] = text;
+    }
+
+
+    // =========================================
+    // 데이터 조회
+    // =========================================
+
+    async function loadEngineerDashboard() {
+
+        try {
+
+            const response = await fetch(
+                "/api/engineer/dashboard",
+                { cache: "no-store" }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    "데이터 조회에 실패했습니다."
+                );
+            }
+
+            const data = await response.json();
+
+            employees = data.employees || [];
+            openIncidents = data.openIncidents || [];
+            progressIncidents = data.progressIncidents || [];
+
+            if (
+                selectedEmployeeId &&
+                !employees.some(item =>
+                    String(item.EMPLOYEE_ID) ===
+                    selectedEmployeeId
+                )
+            ) {
+
+                selectedEmployeeId = "";
+                sessionStorage.removeItem("selectedEngineerId");
+            }
+
+            renderEmployeeSelect();
+            renderIncidentSelect();
+            renderSummary();
+            renderOpenIncidents();
+            renderMyRepairs();
+
+        } catch (error) {
+
+            showNotice(error.message, false);
+            console.error(error);
+        }
+    }
+
+
+    // =========================================
+    // 선택한 기사에게 장애 배정
+    // =========================================
+
+    async function assignSelectedIncident() {
+
+        if (!selectedEmployeeId) {
+
+            showNotice(
+                "수리기사를 선택해 주세요.",
+                false
+            );
+
+            return;
+        }
+
+        if (!selectedIncidentId) {
+
+            showNotice(
+                "배정할 장애를 선택해 주세요.",
+                false
+            );
+
+            return;
+        }
+
+        const employee = employees.find(item =>
+            String(item.EMPLOYEE_ID) === selectedEmployeeId
+        );
+
+        const employeeName = employee
+            ? employee.NAME
+            : "선택한 기사";
+
+        const incidentId = Number(selectedIncidentId);
+
+        if (!confirm(
+            "장애 #" + incidentId +
+            "을(를) " + employeeName +
+            "에게 배정하시겠습니까?"
+        )) {
+            return;
+        }
+
+        const button =
+            document.getElementById("assignButton");
+
+        button.disabled = true;
+
+        try {
+
+            const result = await postData(
+                "/api/engineer/assign",
+                {
+                    incidentId: incidentId,
+                    employeeId: Number(selectedEmployeeId)
+                }
+            );
+
+            selectedIncidentId = "";
+
+            showNotice(result.message, true);
+
+            await loadEngineerDashboard();
+
+        } catch (error) {
+
+            showNotice(error.message, false);
+
+            await loadEngineerDashboard();
+
+        } finally {
+
+            updateAssignButton();
+        }
+    }
+
+
+    // =========================================
+    // 수리 완료
+    // =========================================
+
+    async function completeRepair(incidentId) {
+
+        const textarea =
+            document.getElementById(
+                "repairNote-" + incidentId
+            );
+
+        const actionNote = textarea
+            ? textarea.value.trim()
+            : "";
+
+        if (!actionNote) {
+
+            showNotice(
+                "수리 조치 내용을 입력해 주세요.",
+                false
+            );
+
+            return;
+        }
+
+        if (!confirm("수리 완료 처리하시겠습니까?")) {
+            return;
+        }
+
+        try {
+
+            const result = await postData(
+                "/api/engineer/complete",
+                {
+                    incidentId: incidentId,
+                    employeeId: Number(selectedEmployeeId),
+                    actionNote: actionNote
+                }
+            );
+
+            delete drafts[incidentId];
+
+            showNotice(result.message, true);
+
+            await loadEngineerDashboard();
+
+        } catch (error) {
+
+            showNotice(error.message, false);
+        }
+    }
+
+
+    // =========================================
+    // 신규 수리기사 추가
+    // =========================================
+
+    document.getElementById("addEmployeeForm")
+        .addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const input =
+                document.getElementById("newEmployeeName");
+
+            const name = input.value.trim();
+
+            if (!name) {
+                return;
+            }
+
+            try {
+
+                const result = await postData(
+                    "/api/engineer/employees",
+                    {
+                        name: name
+                    }
+                );
+
+                showNotice(result.message, true);
+
+                input.value = "";
+
+                await loadEngineerDashboard();
+
+                const matching = employees.filter(item =>
+                    item.NAME === name
+                );
+
+                if (matching.length > 0) {
+                    const added = matching[matching.length - 1];
+                    selectEmployee(String(added.EMPLOYEE_ID));
+                }
+
+            } catch (error) {
+
+                showNotice(error.message, false);
+            }
+
+        });
+
+
+    // =========================================
+    // 최초 실행 및 자동 갱신
+    // =========================================
+
+    loadEngineerDashboard();
+
+    setInterval(function() {
+
+        const active = document.activeElement;
+
+        // 입력 중에는 새로고침하지 않음
+        if (
+            document.hidden ||
+            (
+                active &&
+                ["INPUT", "TEXTAREA", "SELECT"].includes(
+                    active.tagName
+                )
+            )
+        ) {
+            return;
+        }
+
+        loadEngineerDashboard();
+
+    }, 5000);
+
+</script>
+
+</body>
+</html>
